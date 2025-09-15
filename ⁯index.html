@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atleta Seguro | Seguro On-Demand para Atletas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <style>
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .strava-orange { background-color: #FC5200; }
+        .strava-orange-text { color: #FC5200; }
+        .card {
+            background-color: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border: none;
+            user-select: none;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background-color: #FC5200; color: white; }
+        .btn-primary:hover:not(:disabled) { background-color: #e04402; }
+        .btn-secondary { background-color: #e9eaec; color: #333; }
+        .btn-secondary:hover:not(:disabled) { background-color: #d8d9dc; }
+        .score-gauge-bg { stroke: #e5e7eb; }
+        .score-gauge-fg { stroke: #FC5200; transition: stroke-dashoffset 0.8s ease-out; }
+        [x-cloak] { display: none !important; }
+        #notification-bar {
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+            transform: translateY(100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #notification-bar.show {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .toggle-checkbox:checked { right: 0; border-color: #FC5200; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #FC5200; }
+        .step-indicator {
+             transition: all 0.4s ease;
+        }
+        .step-indicator.active {
+            color: #FC5200;
+            font-weight: 700;
+        }
+        .step-indicator.completed {
+            color: #16a34a; /* green-600 */
+        }
+        .tab {
+            padding: 8px 16px; border-radius: 8px; cursor: pointer;
+            font-weight: 600; color: #6b7280; transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .tab:hover { background-color: #f3f4f6; }
+        .tab.active { background-color: #FC5200; color: white; }
+        
+        /* Animações de Scroll */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in-section {
+            opacity: 0;
+            animation: fadeIn 0.8s ease-out forwards;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+        .spinner {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid #FC5200;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased" x-data="appState" @open-wallet-modal.window="openWalletModal()" @open-claim-modal.window="openClaimModal()" @open-policy-modal.window="openPolicyManagementModal($event.detail)">
+    
+    <!-- TELA DE LOGIN / LANDING PAGE -->
+    <div id="login-screen">
+        <header class="strava-orange fixed top-0 left-0 right-0 z-20 shadow-md">
+            <div class="container mx-auto flex justify-between items-center p-4 text-white">
+                <div class="flex items-center gap-3">
+                    <svg class="h-10 w-10" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 4C12.9543 4 5 12.0543 5 22.5C5 32.9457 12.9543 41 24 41C35.0457 41 43 32.9457 43 22.5C43 12.0543 35.0457 4 24 4Z" fill="white" fill-opacity="0.2"/>
+                        <path d="M28.0569 31.026L25.9679 26.91H22.9029L28.0569 38L33.2069 27.828H30.1409L28.0569 31.026ZM21.0489 22.227L23.8849 27.825H27.3149L24.4789 14L18.7009 26.345H22.0789L21.0489 22.227Z" fill="white"/>
+                    </svg>
+                    <span class="text-2xl font-bold">Atleta Seguro</span>
+                </div>
+            </div>
+        </header>
+        
+        <main>
+            <!-- Seção Hero -->
+            <section class="relative pt-32 md:pt-40 pb-16 text-center bg-gray-50 overflow-hidden">
+                <div class="absolute inset-0 z-0 opacity-10">
+                    <img src="https://web-assets.strava.com/assets/landing-pages/_next/static/media/DesktopWide-Col-3-en-US@1x.27ace228.webp" alt="Fundo com atletas" class="w-full h-full object-cover">
+                </div>
+                <div class="container mx-auto px-4 relative z-10">
+                    <h1 class="text-5xl md:text-6xl font-extrabold text-gray-800 mb-4 leading-tight">Transforme seus KMs em proteção instantânea.</h1>
+                    <p class="text-xl md:text-2xl text-gray-600 max-w-3xl mx-auto mb-8">Ative uma proteção completa para você, sua bike e equipamentos, com um custo que acompanha seu ritmo. Conecte o Strava e veja seu preço justo em segundos.</p>
+                    <button class="btn btn-primary btn-lg text-lg shadow-lg shadow-orange-500/30 connect-strava-btn">
+                        <svg class="w-6 h-6 mr-3" fill="currentColor" viewBox="0 0 24 24"><path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h3.43L11.779 0 6 12.345h3.379z"/></svg>
+                        Conectar com Strava e Ativar
+                    </button>
+                    <p class="text-sm text-gray-500 mt-4">Rápido, seguro e sem compromisso.</p>
+                </div>
+            </section>
+
+            <!-- Seção Coberturas -->
+            <section id="coberturas" class="py-16 bg-white fade-in-section">
+                 <div class="container mx-auto px-4 text-center">
+                    <h2 class="text-4xl font-bold text-gray-800 mb-2">Uma única assinatura. Proteção completa.</h2>
+                    <p class="text-lg text-gray-600 max-w-3xl mx-auto mb-12">Foco total na sua performance. Deixamos a preocupação com os imprevistos por nossa conta. Veja em detalhes o que você protege:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto text-left" x-data="{ open: null }">
+                        
+                        <div class="card p-8 flex flex-col">
+                            <div class="w-16 h-16 bg-orange-100 text-strava-orange rounded-2xl flex items-center justify-center mb-5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
+                            </div>
+                            <h3 class="text-2xl font-bold text-gray-800 mb-2">Para Você</h3>
+                            <p class="text-gray-600 mb-4 flex-grow">Sua integridade física em primeiro lugar. Coberturas para acidentes durante qualquer treino registrado.</p>
+                            <button @click="open = (open === 1 ? null : 1)" class="font-semibold text-strava-orange flex items-center gap-2 text-left mt-auto">
+                                <span x-text="open === 1 ? 'Esconder detalhes' : 'Ver detalhes da cobertura'"></span>
+                                <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': open === 1}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div x-show="open === 1" x-transition class="mt-4 text-sm text-gray-700 space-y-2">
+                                <div class="flex justify-between border-b pb-1"><span>Despesas Médicas e Hospitalares</span><span class="font-bold">até R$ 30.000</span></div>
+                                <div class="flex justify-between border-b pb-1"><span>Invalidez Permanente por Acidente</span><span class="font-bold">até R$ 50.000</span></div>
+                                <div class="flex justify-between"><span>Morte Acidental</span><span class="font-bold">R$ 50.000</span></div>
+                            </div>
+                        </div>
+
+                        <div class="card p-8 flex flex-col">
+                             <div class="w-16 h-16 bg-orange-100 text-strava-orange rounded-2xl flex items-center justify-center mb-5">
+                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+                            </div>
+                            <h3 class="text-2xl font-bold text-gray-800 mb-2">Sua Bike e Equipamentos</h3>
+                            <p class="text-gray-600 mb-4 flex-grow">Proteção para seus bens mais valiosos contra roubo, furto e danos durante o uso.</p>
+                             <button @click="open = (open === 2 ? null : 2)" class="font-semibold text-strava-orange flex items-center gap-2 text-left mt-auto">
+                                <span x-text="open === 2 ? 'Esconder detalhes' : 'Ver detalhes da cobertura'"></span>
+                                <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': open === 2}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                             <div x-show="open === 2" x-transition class="mt-4 text-sm text-gray-700 space-y-2">
+                                <div class="flex justify-between border-b pb-1"><span>Roubo e Furto Qualificado (Bike)</span><span class="font-bold">até R$ 20.000</span></div>
+                                <div class="flex justify-between border-b pb-1"><span>Danos Acidentais (Bike)</span><span class="font-bold">até R$ 10.000</span></div>
+                                <div class="flex justify-between"><span>Roubo e Danos (GPS, Relógio, etc)</span><span class="font-bold">até R$ 5.000</span></div>
+                            </div>
+                        </div>
+
+                        <div class="card p-8 flex flex-col">
+                             <div class="w-16 h-16 bg-orange-100 text-strava-orange rounded-2xl flex items-center justify-center mb-5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.653-.125-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.653.125-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                            </div>
+                            <h3 class="text-2xl font-bold text-gray-800 mb-2">Para Terceiros</h3>
+                            <p class="text-gray-600 mb-4 flex-grow">Acidentes acontecem. Caso você cause danos a outra pessoa, nós te damos o suporte para cobrir os prejuízos.</p>
+                             <button @click="open = (open === 3 ? null : 3)" class="font-semibold text-strava-orange flex items-center gap-2 text-left mt-auto">
+                                <span x-text="open === 3 ? 'Esconder detalhes' : 'Ver detalhes da cobertura'"></span>
+                                <svg class="w-4 h-4 transition-transform" :class="{'rotate-180': open === 3}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                             <div x-show="open === 3" x-transition class="mt-4 text-sm text-gray-700 space-y-2">
+                                <div class="flex justify-between border-b pb-1"><span>Danos Materiais a Terceiros</span><span class="font-bold">até R$ 50.000</span></div>
+                                <div class="flex justify-between"><span>Danos Corporais a Terceiros</span><span class="font-bold">até R$ 50.000</span></div>
+                            </div>
+                        </div>
+                    </div>
+                 </div>
+            </section>
+            
+             <!-- Seção Parceria Strava -->
+            <section class="py-16 bg-gray-50 fade-in-section">
+                <div class="container mx-auto px-4">
+                    <div class="grid md:grid-cols-2 gap-12 items-center">
+                        <div class="text-center md:text-left">
+                            <h2 class="text-3xl font-bold text-gray-800 mb-4">Parceria Certificada. Benefícios Reais.</h2>
+                            <p class="text-lg text-gray-600 mb-6">Utilizamos a API oficial do Strava para analisar seus dados de atividade com seu consentimento. Isso nos permite criar um "Score de Atleta" que recompensa sua consistência e dedicação com descontos e benefícios que você realmente merece.</p>
+                            <ul class="space-y-4 text-gray-700">
+                                <li class="flex items-start"><svg class="w-6 h-6 text-green-500 mr-3 mt-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>**Privacidade em Primeiro Lugar:** Acessamos apenas os dados de atividades públicas, nunca suas informações pessoais ou privadas.</span></li>
+                                <li class="flex items-start"><svg class="w-6 h-6 text-green-500 mr-3 mt-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>**Preços Justos:** Seu esforço se traduz em economia real no seu seguro.</span></li>
+                                <li class="flex items-start"><svg class="w-6 h-6 text-green-500 mr-3 mt-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>**Experiência Integrada:** Ative e gerencie sua proteção sem sair do ambiente que você já ama.</span></li>
+                            </ul>
+                        </div>
+                        <div class="flex justify-center items-center p-8">
+                             <img src="https://d3nn82uaxijpm6.cloudfront.net/assets/website_v2/svgs/strava-orange-c33577e7257d5ac4a2e972564c5c7556037f3d005c5b5cb2f0e0d06ac7b84c47.svg" alt="Logo do Strava" class="max-w-xs w-full h-auto">
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Seção de Assistências -->
+            <section class="py-16 fade-in-section">
+                <div class="container mx-auto px-4 text-center">
+                    <div class="inline-block bg-green-100 text-green-800 text-sm font-bold px-4 py-1 rounded-full mb-4">GRÁTIS EM TODAS AS ASSINATURAS</div>
+                    <h2 class="text-4xl font-bold text-gray-800 mb-2">Assistências para sua tranquilidade</h2>
+                    <p class="text-lg text-gray-600 max-w-2xl mx-auto mb-12">Além do seguro, você conta com um ecossistema de serviços para te dar suporte quando mais precisar. Disponível até 3 vezes por ano.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl mx-auto">
+                        <div class="card p-6 text-center">
+                            <div class="w-12 h-12 bg-orange-100 text-strava-orange rounded-full flex items-center justify-center mx-auto mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                            </div>
+                            <h3 class="text-xl font-bold mb-2">Resgate Ciclista</h3>
+                            <p class="text-gray-600">Sua bike quebrou no meio do treino? Enviamos um transporte para buscar você e seu equipamento.</p>
+                        </div>
+                         <div class="card p-6 text-center">
+                            <div class="w-12 h-12 bg-orange-100 text-strava-orange rounded-full flex items-center justify-center mx-auto mb-4">
+                               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            </div>
+                            <h3 class="text-xl font-bold mb-2">Consulta Nutricional Online</h3>
+                            <p class="text-gray-600">Ajuste sua dieta e maximize sua performance com o suporte de nutricionistas esportivos.</p>
+                        </div>
+                         <div class="card p-6 text-center">
+                            <div class="w-12 h-12 bg-orange-100 text-strava-orange rounded-full flex items-center justify-center mx-auto mb-4">
+                               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.24a2 2 0 00-1.846.876l-1.42 2.84a1 1 0 00.447 1.372l3.51 1.755a1 1 0 001.154-.447l1.42-2.84a6 6 0 003.86-.517l.318-.158a6 6 0 013.86-.517l2.387.477a2 2 0 001.022-.547z" /></svg>
+                            </div>
+                            <h3 class="text-xl font-bold mb-2">Acesso a Fisioterapia</h3>
+                            <p class="text-gray-600">Sentiu alguma dor ou desconforto? Tenha acesso a uma rede de fisioterapeutas parceiros.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Seção FAQ -->
+            <section class="py-16 bg-gray-50 fade-in-section">
+                <div class="container mx-auto px-4">
+                    <div class="text-center mb-12">
+                        <h2 class="text-4xl font-bold text-gray-800">Dúvidas Frequentes</h2>
+                        <p class="text-lg text-gray-600 max-w-2xl mx-auto mt-2">Respostas rápidas para as perguntas mais comuns.</p>
+                    </div>
+                    <div class="max-w-3xl mx-auto space-y-4" x-data="{ open: 1 }">
+                        <div class="bg-white p-4 rounded-lg border">
+                            <button @click="open = (open === 1 ? null : 1)" class="w-full flex justify-between items-center text-left text-lg font-semibold text-gray-800">
+                                <span>Como o custo por KM é calculado?</span>
+                                <svg class="w-6 h-6 transition-transform" :class="{'rotate-180': open === 1}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div x-show="open === 1" x-transition class="mt-3 text-gray-600">Nosso algoritmo analisa seu perfil no Strava (frequência, volume, consistência) para gerar seu Score de Atleta. Esse score é usado para aplicar um desconto sobre um valor base, resultando em um custo por KM justo e personalizado para você.</div>
+                        </div>
+                        <div class="bg-white p-4 rounded-lg border">
+                            <button @click="open = (open === 2 ? null : 2)" class="w-full flex justify-between items-center text-left text-lg font-semibold text-gray-800">
+                                <span>Preciso ativar o seguro antes de cada treino?</span>
+                                <svg class="w-6 h-6 transition-transform" :class="{'rotate-180': open === 2}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div x-show="open === 2" x-transition class="mt-3 text-gray-600">Não! Uma vez que sua assinatura está ativa, todas as suas atividades (públicas) de corrida e ciclismo são cobertas automaticamente assim que são sincronizadas com o Strava. É só treinar e deixar o resto com a gente.</div>
+                        </div>
+                         <div class="bg-white p-4 rounded-lg border">
+                            <button @click="open = (open === 3 ? null : 3)" class="w-full flex justify-between items-center text-left text-lg font-semibold text-gray-800">
+                                <span>O que acontece se eu não usar todo o meu saldo no mês?</span>
+                                <svg class="w-6 h-6 transition-transform" :class="{'rotate-180': open === 3}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div x-show="open === 3" x-transition class="mt-3 text-gray-600">O saldo remanescente continua na sua carteira para o próximo mês. Se preferir, você pode solicitar a restituição do valor não utilizado a qualquer momento, diretamente pelo seu painel. O controle é seu.</div>
+                        </div>
+                         <div class="bg-white p-4 rounded-lg border">
+                            <button @click="open = (open === 4 ? null : 4)" class="w-full flex justify-between items-center text-left text-lg font-semibold text-gray-800">
+                                <span>Como funciona a proteção de equipamentos?</span>
+                                <svg class="w-6 h-6 transition-transform" :class="{'rotate-180': open === 4}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div x-show="open === 4" x-transition class="mt-3 text-gray-600">Ao ativar a proteção para um equipamento (bike, relógio, etc.), você paga um pequeno valor fixo mensal. Este valor é somado à sua assinatura e garante a cobertura daquele item contra roubo, furto qualificado e danos acidentais, mesmo quando você não está treinando.</div>
+                        </div>
+                         <div class="bg-white p-4 rounded-lg border">
+                            <button @click="open = (open === 5 ? null : 5)" class="w-full flex justify-between items-center text-left text-lg font-semibold text-gray-800">
+                                <span>A cobertura é válida em qualquer lugar do Brasil?</span>
+                                <svg class="w-6 h-6 transition-transform" :class="{'rotate-180': open === 5}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div x-show="open === 5" x-transition class="mt-3 text-gray-600">Sim! Sua proteção pessoal e de equipamentos é válida em todo o território nacional. Você pode pedalar e correr com tranquilidade em qualquer cidade ou estado do Brasil.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            
+            <section class="relative py-20 bg-gray-800 overflow-hidden fade-in-section">
+                <div class="absolute inset-0 z-0 opacity-20">
+                    <img src="https://web-assets.strava.com/assets/landing-pages/_next/static/media/DesktopWide-Col-1-en-US@1x.3c006b09.webp" alt="Ciclista na estrada" class="w-full h-full object-cover">
+                </div>
+                <div class="container mx-auto px-4 text-center text-white relative z-10">
+                    <h2 class="text-4xl font-extrabold mb-4">Pronto para treinar com mais liberdade?</h2>
+                    <p class="text-xl opacity-80 mb-8 max-w-2xl mx-auto">Junte-se a milhares de atletas que escolheram a forma mais inteligente de se proteger.</p>
+                    <button class="btn btn-primary btn-lg text-lg shadow-lg shadow-orange-500/30 connect-strava-btn">
+                        <svg class="w-6 h-6 mr-3" fill="currentColor" viewBox="0 0 24 24"><path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h3.43L11.779 0 6 12.345h3.379z"/></svg>
+                        Ativar minha proteção On-Demand
+                    </button>
+                </div>
+            </section>
+        </main>
+        <footer class="bg-gray-100 text-gray-500 text-xs text-center p-6 space-y-4">
+            <div><p>&copy; <span class="dynamic-year">2025</span> Atleta Seguro. Todos os direitos reservados.</p></div>
+            <div class="max-w-4xl mx-auto"><p>A Atleta Seguro é uma plataforma digital que atua como correspondente de seguros da Kakau Seguradora S.A. (CNPJ nº 43.409.064/0001-53), em conformidade com a Resolução CNSP nº 431/2021. A Kakau Seguradora S.A. é uma empresa autorizada e regulada pela SUSEP (Superintendência de Seguros Privados) e opera no âmbito do Sandbox Regulatório sob o processo SUSEP nº 15414.609920/2022-17.</p></div>
+            <div class="pt-2 text-gray-400">
+                <p>Powered by <a href="http://www.modosegu.com" target="_blank" rel="noopener noreferrer" class="hover:text-strava-orange font-semibold text-gray-500">ModoSegu</a></p>
+                <!-- Google Translate Element -->
+                <div id="google_translate_element" class="mt-4"></div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- TELA DE ATIVAÇÃO -->
+    <div id="activation-screen" x-cloak x-show="activationFlow.active" class="fixed inset-0 bg-gray-100 z-50 flex flex-col p-4 sm:p-6" @keydown.escape.window="activationFlow.active = false">
+        <div class="w-full max-w-4xl mx-auto flex-grow flex flex-col">
+            <header class="flex items-center justify-between py-4">
+                <div class="flex items-center gap-3">
+                    <svg class="h-8 w-8 text-strava-orange" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 4C12.9543 4 5 12.0543 5 22.5C5 32.9457 12.9543 41 24 41C35.0457 41 43 32.9457 43 22.5C43 12.0543 35.0457 4 24 4Z" fill="currentColor" fill-opacity="0.2"/>
+                        <path d="M28.0569 31.026L25.9679 26.91H22.9029L28.0569 38L33.2069 27.828H30.1409L28.0569 31.026ZM21.0489 22.227L23.8849 27.825H27.3149L24.4789 14L18.7009 26.345H22.0789L21.0489 22.227Z" fill="#FC5200"/>
+                    </svg>
+                     <span class="text-xl font-bold text-gray-800">Ativação Atleta Seguro</span>
+                </div>
+                <button @click="activationFlow.active = false" class="text-gray-400 hover:text-gray-600" aria-label="Fechar"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
+            </header>
+            
+            <div class="bg-white rounded-2xl shadow-xl flex-grow flex flex-col p-6 md:p-8 overflow-y-auto">
+                <!-- Indicador de Passos -->
+                <div class="mb-8">
+                    <div class="flex items-center justify-between text-xs sm:text-sm text-gray-500 flex-wrap gap-x-4 gap-y-2">
+                        <span class="step-indicator" :class="{'active': activationFlow.step === 1, 'completed': activationFlow.step > 1}">1. Análise</span>
+                        <span class="step-indicator" :class="{'active': activationFlow.step === 2, 'completed': activationFlow.step > 2}">2. Equipamentos</span>
+                        <span class="step-indicator" :class="{'active': activationFlow.step === 3, 'completed': activationFlow.step > 3}">3. Resumo</span>
+                        <span class="step-indicator" :class="{'active': activationFlow.step === 4, 'completed': activationFlow.step > 4}">4. Pagamento</span>
+                        <span class="step-indicator" :class="{'active': activationFlow.step === 5}">5. Concluído</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-1.5 mt-2">
+                        <div class="bg-strava-orange h-1.5 rounded-full transition-all duration-500" :style="{ width: `${((activationFlow.step - 1) / 4) * 100}%` }"></div>
+                    </div>
+                </div>
+
+                <div class="flex-grow">
+                    <div x-show="activationFlow.step === 1">
+                        <div class="text-center">
+                            <img :src="activationFlow.athleteProfile" class="w-24 h-24 rounded-full mx-auto mb-4 border-4 border-white shadow-lg">
+                            <h3 class="text-3xl font-bold text-gray-800">Olá, <span x-text="activationFlow.athleteName"></span>!</h3>
+                            <p class="text-gray-600 mt-2" x-text="activationFlow.statsSummary"></p>
+                        </div>
+                        <div class="bg-gray-50 p-6 rounded-lg grid grid-cols-1 sm:grid-cols-2 gap-6 text-center mt-8">
+                            <div>
+                                <p class="font-semibold text-gray-600">Seu Custo por KM (Bike)</p>
+                                <p class="text-4xl font-extrabold strava-orange-text" x-text="`R$ ${activationFlow.costs.bikePerKm.toFixed(4).replace('.', ',')}`"></p>
+                            </div>
+                            <div>
+                                <p class="font-semibold text-gray-600">Seu Custo por KM (Corrida)</p>
+                                <p class="text-4xl font-extrabold strava-orange-text" x-text="`R$ ${activationFlow.costs.runPerKm.toFixed(4).replace('.', ',')}`"></p>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-3 text-center">Calculado com base no seu Score. Quanto mais consistente, mais justo o preço.</p>
+                        <div class="mt-10 flex justify-end">
+                            <button @click="activationFlow.step = 2" class="btn btn-primary text-lg w-full sm:w-auto">Próximo: Equipamentos</button>
+                        </div>
+                    </div>
+                    <div x-show="activationFlow.step === 2">
+                         <h3 class="text-2xl font-bold text-gray-800">Passo 2 de 5: Selecione os equipamentos que treinam com você</h3>
+                        <p class="text-gray-600 mt-2 mb-6">Encontramos estes itens no seu perfil Strava. Ative a proteção para adicionar cobertura contra roubo e danos acidentais.</p>
+                        <div class="space-y-4 max-h-72 overflow-y-auto pr-2">
+                            <template x-if="!activationFlow.gear || activationFlow.gear.length === 0">
+                                <p class="text-center text-gray-500 py-8">Nenhum equipamento encontrado no seu perfil Strava.</p>
+                            </template>
+                            <template x-for="item in activationFlow.gear" :key="item.id">
+                                <label :for="`gear-${item.id}`" class="block bg-gray-50 p-4 rounded-lg flex justify-between items-center cursor-pointer border-2" :class="activationFlow.selectedGearIds.includes(item.id) ? 'border-strava-orange' : 'border-transparent'">
+                                    <div>
+                                        <p class="font-bold text-gray-800" x-text="item.name"></p>
+                                        <p class="text-sm text-gray-500" x-text="`${item.brand_name} ${item.model_name}`"></p>
+                                        <p class="text-xs text-green-600 font-semibold mt-1">+ Cobertura até <span x-text="`R$ ${item.coverage_amount.toLocaleString('pt-BR')}`"></span></p>
+                                    </div>
+                                    <div class="flex items-center gap-4">
+                                        <span class="font-bold text-gray-800 text-lg" x-text="`+ R$ ${item.premium.toFixed(2).replace('.', ',')}/mês`"></span>
+                                        <input type="checkbox" :id="`gear-${item.id}`" :value="item.id" x-model="activationFlow.selectedGearIds" class="h-5 w-5 rounded border-gray-300 text-strava-orange focus:ring-orange-500"/>
+                                    </div>
+                                </label>
+                            </template>
+                        </div>
+                        <div class="mt-8 flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-4">
+                            <button @click="activationFlow.step = 1" class="btn btn-secondary w-full sm:w-auto">Voltar</button>
+                            <button @click="activationFlow.step = 3" class="btn btn-primary text-lg w-full sm:w-auto">Próximo: Resumo</button>
+                        </div>
+                    </div>
+                    <div x-show="activationFlow.step === 3">
+                        <h3 class="text-2xl font-bold text-gray-800">Passo 3 de 5: Resumo da Proteção de <span x-text="activationFlow.athleteName"></span></h3>
+                        <p class="text-gray-600 mt-2 mb-6">Revise os detalhes da sua assinatura. Este será o valor mensal recorrente para manter sua proteção ativa e seus créditos em dia.</p>
+                        <div class="bg-gray-50 p-6 rounded-lg space-y-3">
+                            <div class="flex justify-between items-center border-b pb-2">
+                                <span class="text-gray-600">Proteção Pessoal (por atividade)</span>
+                                <span class="font-semibold" x-text="`~ R$ ${activationFlow.costs.estimatedMonthly.toFixed(2).replace('.', ',')}/mês`"></span>
+                            </div>
+                            <template x-for="item in activationFlow.gear.filter(g => activationFlow.selectedGearIds.includes(g.id))" :key="item.id">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-gray-600" x-text="`+ Proteção ${item.name}`"></span>
+                                    <span class="font-semibold" x-text="`R$ ${item.premium.toFixed(2).replace('.', ',')}/mês`"></span>
+                                </div>
+                            </template>
+                             <hr class="my-2">
+                            <div class="flex justify-between font-bold text-xl"><span class="text-gray-800">Total da Assinatura Mensal</span><span class="strava-orange-text" x-text="`R$ ${activationFlow.totalSubscription.toFixed(2).replace('.', ',')}`"></span></div>
+                         </div>
+                         <div class="mt-8 flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-4">
+                            <button @click="activationFlow.step = 2" class="btn btn-secondary w-full sm:w-auto">Voltar</button>
+                            <button @click="activationFlow.step = 4" class="btn btn-primary text-lg w-full sm:w-auto">Próximo: Pagamento</button>
+                        </div>
+                    </div>
+                    <div x-show="activationFlow.step === 4">
+                        <h3 class="text-2xl font-bold text-gray-800">Passo 4 de 5: Dados de Pagamento</h3>
+                        <p class="text-gray-600 mt-2 mb-6">Insira os dados do seu cartão. Sua primeira cobrança será de <b class="text-gray-800" x-text="`R$ ${activationFlow.totalSubscription.toFixed(2).replace('.', ',')}`"></b>.</p>
+                        <div class="space-y-4">
+                            <div><label for="cc-number" class="block text-sm font-medium text-gray-700">Número do Cartão</label><input type="text" id="cc-number" placeholder="0000 0000 0000 0000" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500"></div>
+                            <div><label for="cc-name" class="block text-sm font-medium text-gray-700">Nome no Cartão</label><input type="text" id="cc-name" placeholder="NOME COMPLETO" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500"></div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div><label for="cc-expiry" class="block text-sm font-medium text-gray-700">Validade</label><input type="text" id="cc-expiry" placeholder="MM/AA" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500"></div>
+                                <div><label for="cc-cvv" class="block text-sm font-medium text-gray-700">CVV</label><input type="text" id="cc-cvv" placeholder="123" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-start mt-6 p-4 bg-gray-50 rounded-lg">
+                            <input id="terms-final" type="checkbox" x-model="activationFlow.termsAccepted" class="h-5 w-5 text-strava-orange border-gray-300 rounded focus:ring-orange-500 mt-0.5">
+                            <label for="terms-final" class="ml-3 block text-sm text-gray-700">Li e concordo com os <a href="#" class="font-semibold strava-orange-text hover:underline">Termos de Uso</a> e autorizo a cobrança recorrente da assinatura no meu cartão.</label>
+                        </div>
+                        <div class="mt-8 flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-4">
+                            <button @click="activationFlow.step = 3" class="btn btn-secondary w-full sm:w-auto">Voltar</button>
+                            <button @click="completeActivation()" class="btn btn-primary text-lg w-full sm:w-auto" :disabled="!activationFlow.termsAccepted">Finalizar e Ativar Proteção</button>
+                        </div>
+                    </div>
+                    <div x-show="activationFlow.step === 5">
+                        <div class="text-center py-10">
+                            <div class="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                            </div>
+                            <h3 class="text-3xl font-bold text-gray-800">Parabéns, <span x-text="activationFlow.athleteName"></span>!</h3>
+                            <p class="text-gray-600 mt-3 text-lg max-w-md mx-auto">Sua proteção On-Demand está ativa. Enviamos todos os detalhes da sua apólice e o comprovante da primeira mensalidade para o seu e-mail.</p>
+                            <div class="mt-10">
+                                <button @click="goToDashboard()" class="btn btn-primary btn-lg text-lg w-full sm:w-auto">Acessar meu painel</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAINEL PRINCIPAL DO APP (PÓS-LOGIN) -->
+    <div id="main-app" class="hidden">
+        <header class="strava-orange shadow-md p-4 sticky top-0 z-20 text-white">
+            <div class="container mx-auto flex justify-between items-center">
+                 <div class="flex items-center gap-3">
+                    <svg class="h-10 w-10" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 4C12.9543 4 5 12.0543 5 22.5C5 32.9457 12.9543 41 24 41C35.0457 41 43 32.9457 43 22.5C43 12.0543 35.0457 4 24 4Z" fill="white" fill-opacity="0.2"/>
+                        <path d="M28.0569 31.026L25.9679 26.91H22.9029L28.0569 38L33.2069 27.828H30.1409L28.0569 31.026ZM21.0489 22.227L23.8849 27.825H27.3149L24.4789 14L18.7009 26.345H22.0789L21.0489 22.227Z" fill="white"/>
+                    </svg>
+                    <span class="text-2xl font-bold">Atleta Seguro</span>
+                 </div>
+                <div id="athlete-welcome" class="text-right hidden sm:block"></div>
+            </div>
+        </header>
+        <main class="container mx-auto p-4 md:p-6" x-data="{ activeTab: 'dashboard' }">
+            <nav class="mb-6 flex items-center space-x-2 bg-gray-200 p-1 rounded-xl max-w-lg mx-auto overflow-x-auto" aria-label="Navegação do painel">
+                <div @click="activeTab = 'dashboard'" role="button" tabindex="0" class="tab flex-1 text-center" :class="{ 'active': activeTab === 'dashboard' }">Meu Painel</div>
+                <div @click="activeTab = 'policies'" role="button" tabindex="0" class="tab flex-1 text-center" :class="{ 'active': activeTab === 'policies' }">Minhas Proteções</div>
+                <div @click="activeTab = 'claims'" role="button" tabindex="0" class="tab flex-1 text-center" :class="{ 'active': activeTab === 'claims' }">Sinistros</div>
+            </nav>
+
+            <div x-show="activeTab === 'dashboard'">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 space-y-6">
+                        <section id="wallet-card" class="card" aria-labelledby="wallet-title"></section>
+                        <section>
+                            <h2 class="text-2xl font-bold text-gray-800 mb-4">Consumo Recente</h2>
+                            <div class="card p-4"><ul id="recent-activities" class="space-y-2"></ul></div>
+                        </section>
+                         <section id="gamification-card" class="card"></section>
+                    </div>
+                    <div class="space-y-6">
+                        <section id="athlete-profile-card" class="card"></section>
+                        <section id="athlete-score-card" class="card" aria-labelledby="score-title"></section>
+                         <section id="benefits-card" class="card">
+                             <h2 class="text-xl font-bold text-gray-800 mb-4">Benefícios Exclusivos</h2>
+                             <ul class="space-y-3 text-sm">
+                                 <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg><span><b>3 Assistências anuais gratuitas</b> (Resgate, Nutricionista e mais)</span></li>
+                                 <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg><span><b>15% OFF</b> em lojas de suplementos parceiras.</span></li>
+                                  <li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg><span>Acesso a planilhas de treino exclusivas com nossos parceiros.</span></li>
+                             </ul>
+                         </section>
+                    </div>
+                </div>
+            </div>
+            <div x-show="activeTab === 'policies'">
+                <div class="max-w-4xl mx-auto space-y-6">
+                     <div>
+                        <h2 class="text-3xl font-bold text-gray-800">Minhas Proteções</h2>
+                        <p class="text-gray-600 mt-2">Aqui você gerencia os detalhes das suas coberturas, baixa documentos e faz alterações.</p>
+                    </div>
+                    <div id="active-policies-list" class="space-y-4"></div>
+                </div>
+            </div>
+            <div x-show="activeTab === 'claims'">
+                <div class="card max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-bold text-gray-800">Meus Sinistros</h2>
+                    <p class="text-gray-600 mt-2 mb-6">Aconteceu um imprevisto? Estamos aqui para ajudar. Inicie o processo de forma rápida e digital.</p>
+                    <button @click="$dispatch('open-claim-modal')" class="btn btn-primary w-full text-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                        Abrir Novo Sinistro
+                    </button>
+                    <div class="mt-8">
+                        <h3 class="font-bold text-gray-700">Histórico</h3>
+                        <div class="text-center text-gray-500 py-8 border-2 border-dashed rounded-lg mt-4">
+                            <p>Nenhum sinistro aberto ainda.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+        <footer class="bg-gray-100 text-gray-500 text-xs text-center p-6 mt-8 space-y-4"><!-- Footer content --></footer>
+    </div>
+    
+    <!-- Modal de Gestão da Carteira -->
+    <div x-cloak x-show="walletModal.open"  @keydown.escape.window="walletModal.open = false" class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div x-show="walletModal.open" x-transition.opacity class="fixed inset-0 bg-gray-900 bg-opacity-75"></div>
+            <div x-show="walletModal.open" x-transition class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-auto z-10" @click.away="walletModal.open = false">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 id="wallet-modal-title" class="text-2xl font-bold text-gray-800">Gerenciar Carteira</h2>
+                        <button @click="walletModal.open = false" class="text-gray-400 hover:text-gray-600 p-2 -mr-2 -mt-2" aria-label="Fechar modal"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                    </div>
+                    
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                        <label for="subscriptionAmount" class="block text-sm font-medium text-gray-700 mb-1">Minha Assinatura Mensal</label>
+                        <div class="flex items-center">
+                             <span class="text-gray-500 text-lg mr-2">R$</span>
+                             <input type="number" name="subscriptionAmount" id="subscriptionAmount" x-model.number="wallet.monthlySubscription" class="text-lg font-bold text-gray-800 w-full p-2 border border-gray-300 rounded-md shadow-sm focus:border-orange-500 focus:ring-orange-500" :placeholder="wallet.estimatedConsumption.toFixed(2)">
+                        </div>
+                        <p class="mt-2 text-xs text-gray-500" x-text="`Sugestão baseada na sua atividade: R$ ${wallet.estimatedConsumption.toFixed(2)}`"></p>
+                    </div>
+
+                    <div class="text-center my-4"><span class="text-xs font-semibold text-gray-400 uppercase">OU</span></div>
+                    
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                        <label for="oneTimeAmount" class="block text-sm font-medium text-gray-700">Fazer uma Carga Avulsa</label>
+                        <p class="text-xs text-gray-500 mb-2">Para adicionar créditos extras à sua carteira.</p>
+                        <div class="flex gap-2 mb-2">
+                            <button @click="walletModal.oneTimeAmount = 20" class="btn btn-secondary flex-1">R$ 20</button>
+                            <button @click="walletModal.oneTimeAmount = 50" class="btn btn-secondary flex-1">R$ 50</button>
+                            <button @click="walletModal.oneTimeAmount = 100" class="btn btn-secondary flex-1">R$ 100</button>
+                        </div>
+                        <div class="flex items-center">
+                            <span class="text-gray-500 text-lg mr-2">R$</span>
+                            <input type="number" name="oneTimeAmount" id="oneTimeAmount" x-model.number="walletModal.oneTimeAmount" class="text-lg font-bold text-gray-800 w-full p-2 border border-gray-300 rounded-md shadow-sm focus:border-orange-500 focus:ring-orange-500" placeholder="Outro valor">
+                        </div>
+                    </div>
+                    
+                    <div class="mt-8 flex flex-col gap-3">
+                        <button @click="updateSubscription()" class="btn btn-primary w-full">Salvar Alterações</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Gestão da Apólice -->
+    <div x-cloak x-show="policyManagementModal.open" class="fixed inset-0 z-50 overflow-y-auto" @keydown.escape.window="closePolicyManagementModal()">
+         <div class="flex items-center justify-center min-h-screen p-4">
+            <div x-show="policyManagementModal.open" x-transition.opacity class="fixed inset-0 bg-gray-900 bg-opacity-75"></div>
+            <div x-show="policyManagementModal.open" x-transition class="bg-white rounded-2xl shadow-xl w-full max-w-2xl mx-auto z-10" @click.away="closePolicyManagementModal()">
+                <div class="p-6 md:p-8">
+                     <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-800" x-text="`Gerenciar ${policyManagementModal.policy.name}`"></h2>
+                            <p class="text-sm text-gray-500" x-text="`Apólice: ${policyManagementModal.policy.id}`"></p>
+                        </div>
+                        <button @click="closePolicyManagementModal()" class="text-gray-400 hover:text-gray-600 p-2 -mr-2" aria-label="Fechar"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                             <h3 class="font-bold text-gray-700 mb-2">Resumo da Cobertura</h3>
+                             <div class="bg-gray-50 p-4 rounded-lg space-y-2 text-sm">
+                                <template x-for="coverage in policyManagementModal.policy.coverages" :key="coverage.name">
+                                    <div class="flex justify-between">
+                                        <span x-text="coverage.name"></span>
+                                        <span class="font-bold" x-text="coverage.limit"></span>
+                                    </div>
+                                </template>
+                             </div>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-700 mb-2">Documentos</h3>
+                            <div class="flex gap-4">
+                                <a href="#" class="btn btn-secondary text-sm">Baixar Bilhete (PDF)</a>
+                                <a href="#" class="btn btn-secondary text-sm">Condições Gerais (PDF)</a>
+                            </div>
+                        </div>
+                         <div class="border-t pt-6">
+                             <h3 class="font-bold text-red-600 mb-2">Gerenciamento da Assinatura</h3>
+                             <div class="bg-red-50 p-4 rounded-lg">
+                                <p class="text-sm text-red-800">Precisa cancelar? Você pode fazer isso a qualquer momento. Sua cobertura permanecerá ativa até o final do ciclo de faturamento atual.</p>
+                                <div class="mt-4">
+                                     <button @click="policyManagementModal.confirmCancel = !policyManagementModal.confirmCancel" class="btn bg-red-500 hover:bg-red-600 text-white">Cancelar Assinatura</button>
+                                     <div x-show="policyManagementModal.confirmCancel" x-transition class="mt-3">
+                                         <p class="text-sm font-bold text-red-800">Tem certeza?</p>
+                                         <button @click="cancelSubscription()" class="btn bg-red-600 hover:bg-red-700 text-white mt-2">Sim, confirmar cancelamento</button>
+                                     </div>
+                                </div>
+                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modal de Abertura de Sinistro -->
+    <div id="claim-modal" x-cloak x-show="claimModal.open" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex items-center justify-center p-4" @keydown.escape.window="claimModal.open = false">
+         <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl mx-auto z-10 overflow-hidden flex flex-col" @click.away="claimModal.open = false" style="max-height: 90vh;">
+            <div class="p-6 md:p-8 flex-shrink-0">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">Abertura de Sinistro</h2>
+                        <p class="text-gray-500">Vamos registrar o ocorrido em 3 passos.</p>
+                    </div>
+                    <button @click="claimModal.open = false" class="text-gray-400 hover:text-gray-600 p-2 -mr-2 -mt-2" aria-label="Fechar"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                </div>
+                <!-- Indicador de Passos Sinistro -->
+                <div class="mb-8">
+                    <div class="flex items-center justify-between text-sm text-gray-500 flex-wrap gap-x-4 gap-y-2">
+                         <span class="step-indicator" :class="{'active': claimModal.step === 1, 'completed': claimModal.step > 1}">1. Atividade</span>
+                         <span class="step-indicator" :class="{'active': claimModal.step === 2, 'completed': claimModal.step > 2}">2. Detalhes</span>
+                         <span class="step-indicator" :class="{'active': claimModal.step === 3}">3. Confirmação</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-1.5 mt-2">
+                        <div class="bg-strava-orange h-1.5 rounded-full transition-all duration-500" :style="{ width: `${((claimModal.step - 1) / 2) * 100}%` }"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-6 md:p-8 pt-0 overflow-y-auto">
+                <!-- Passo 1: Selecionar Atividade -->
+                <div x-show="claimModal.step === 1">
+                    <h3 class="text-xl font-bold text-gray-800">Em qual atividade o incidente ocorreu?</h3>
+                    <p class="text-gray-600 mt-2 mb-4">Selecione a atividade do seu histórico para pré-preenchermos os detalhes. Isso agiliza a sua análise.</p>
+                    <div class="space-y-2 max-h-64 overflow-y-auto border rounded-lg p-2">
+                         <template x-for="activity in claimModal.activities" :key="activity.id">
+                            <div @click="claimModal.selectedActivityId = activity.id" class="p-3 rounded-lg cursor-pointer border-2" :class="claimModal.selectedActivityId === activity.id ? 'border-strava-orange bg-orange-50' : 'border-transparent hover:bg-gray-100'">
+                                <p class="font-semibold" x-text="activity.name"></p>
+                                <p class="text-sm text-gray-500" x-text="`${new Date(activity.start_date_local).toLocaleString('pt-BR')} - ${(activity.distance/1000).toFixed(1).replace('.',',')}km`"></p>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="mt-8 flex justify-end">
+                        <button @click="claimNextStep()" class="btn btn-primary text-lg w-full sm:w-auto" :disabled="!claimModal.selectedActivityId">Próximo: Detalhes do Ocorrido</button>
+                    </div>
+                </div>
+                <!-- Passo 2: Detalhes do Sinistro -->
+                <div x-show="claimModal.step === 2">
+                    <div class="space-y-4">
+                        <div>
+                            <label class="font-semibold text-sm text-gray-700 block">Data e Hora do ocorrido</label>
+                            <input type="text" :value="claimModal.formData.date" class="w-full mt-1 p-2 border bg-gray-100 border-gray-300 rounded-md" readonly>
+                        </div>
+                        <div>
+                            <label for="claim-description" class="font-semibold text-sm text-gray-700 block">Descreva o que aconteceu</label>
+                            <textarea id="claim-description" rows="4" placeholder="Ex: Estava descendo a serra quando um buraco na via me derrubou, quebrando o quadro da bicicleta e me causando escoriações." class="w-full mt-1 p-2 border border-gray-300 rounded-md focus:border-orange-500 focus:ring-orange-500"></textarea>
+                        </div>
+                        <div>
+                            <label class="font-semibold text-sm text-gray-700 block">Anexar Documentos</label>
+                            <p class="text-xs text-gray-500 mb-2">Anexe fotos do dano, boletim de ocorrência, orçamentos, etc.</p>
+                            <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-strava-orange cursor-pointer">
+                                <p class="text-gray-500">Arraste e solte ou <button class="font-semibold text-strava-orange">clique para enviar</button>.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8 flex flex-col-reverse sm:flex-row sm:justify-between items-center gap-4">
+                        <button @click="claimModal.step = 1" class="btn btn-secondary w-full sm:w-auto">Voltar</button>
+                        <button @click="submitClaim()" class="btn btn-primary text-lg w-full sm:w-auto">Abrir Sinistro</button>
+                    </div>
+                </div>
+                <!-- Passo 3: Confirmação do Sinistro -->
+                <div x-show="claimModal.step === 3">
+                     <div class="text-center py-8">
+                        <div class="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        </div>
+                        <h3 class="text-3xl font-bold text-gray-800">Sinistro Aberto com Sucesso!</h3>
+                        <p class="text-gray-600 mt-2">Protocolo: <b class="text-gray-800" x-text="claimModal.protocol"></b></p>
+                        <p class="text-lg text-gray-600 mt-4 max-w-md mx-auto">Nossa equipe já foi notificada e entrará em contato por e-mail com os próximos passos em até 24h.</p>
+                        <div class="mt-10"><button @click="claimModal.open = false" class="btn btn-primary text-lg">Entendido</button></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <p class="text-gray-700 font-semibold mt-4">Conectando com Strava e analisando seu perfil...</p>
+    </div>
+
+    <div x-data="{ showBanner: false }" x-init="showBanner = !localStorage.getItem('cookies_accepted')" x-show="showBanner" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 transform translate-y-full" x-transition:enter-end="opacity-100 transform translate-y-0" x-transition:leave="transition ease-in duration-300" x-transition:leave-start="opacity-100 transform translate-y-0" x-transition:leave-end="opacity-0 transform translate-y-full" class="fixed bottom-0 left-0 right-0 bg-gray-800 text-white p-4 shadow-lg z-50" style="display: none;">
+        <div class="container mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <p class="text-sm text-center md:text-left">Utilizamos cookies para melhorar sua experiência. Ao continuar, você aceita nossa <a href="#" class="underline hover:text-strava-orange">Política de Cookies</a>.</p>
+            <button @click="showBanner = false; localStorage.setItem('cookies_accepted', 'true')" class="btn bg-strava-orange hover:bg-orange-500 text-white flex-shrink-0">Aceito</button>
+        </div>
+    </div>
+
+    <div id="notification-bar" class="fixed bottom-16 md:bottom-4 right-4 bg-gray-900 text-white p-4 rounded-lg shadow-lg z-50 max-w-sm"><p id="notification-message"></p></div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="text/javascript">
+        function googleTranslateElementInit() {
+          new google.translate.TranslateElement({pageLanguage: 'pt', layout: google.translate.TranslateElement.InlineLayout.SIMPLE}, 'google_translate_element');
+        }
+    </script>
+    <script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+<script>
+(function() {
+    "use strict";
+    let apiDataStore = {};
+    let walletData = { balance: 0, monthlySubscription: 0, estimatedConsumption: 0, consumedThisMonth: 0 };
+    let activePolicies = [];
+
+    // --- CONFIGURAÇÃO DA API STRAVA ---
+    const STRAVA_CLIENT_ID = '175619';
+    // NOTA DE PRODUÇÃO: O token de acesso abaixo é estático e para fins de MVP.
+    // Em um ambiente real, ele deve ser obtido dinamicamente através do fluxo OAuth2
+    // e atualizado usando o refresh_token.
+    const STRAVA_ACCESS_TOKEN = 'be58e7e23c64f8aac781e0eed68eb0a3ffd76a6d';
+    // ATENÇÃO: O Client Secret NUNCA deve ser exposto no front-end em produção. 
+    // É necessário um backend para o fluxo OAuth de forma segura.
+    const STRAVA_CLIENT_SECRET = '74e8e65e1a5521c367ac85687b5ebf5efd66ccc9';
+    const STRAVA_API_BASE = 'https://www.strava.com/api/v3';
+
+    // --- SUPABASE CLIENT ---
+    const supabaseUrl = 'https://ujgnpbrreosmiujkedsa.supabase.co';
+    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqZ25wYnJyZW9zbWl1amtlZHNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE4ODU3NDEsImV4cCI6MjA2NzQ2MTc0MX0.QY2xuq4lpZkI3Hi6gwRLi-0VUxuGoWS_LzfGtIJwRzE';
+    const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
+
+    function calculateAthleteScore(stats) {
+        if (!stats) return { total: 200 };
+        const recentActivitiesCount = (stats.recent_ride_totals?.count || 0) + (stats.recent_run_totals?.count || 0);
+        const ytd_km = ((stats.ytd_ride_totals?.distance || 0) / 1000) + ((stats.ytd_run_totals?.distance || 0) / 1000);
+        const consistency_score = Math.min(recentActivitiesCount * 25, 500);
+        const volume_score = Math.min((ytd_km / 5000) * 300, 300);
+        const care_score = 200;
+        const total = consistency_score + volume_score + care_score;
+        return { total: Math.round(total) };
+    }
+    
+    function getScoreMultiplier(score) { return 1.0 - (score / 2000); }
+    
+    function getGamificationLevel(consumedAmount) {
+        if (consumedAmount > 100) return { name: 'Ouro', nextLevel: 99999, progress: 100, discount: 5, target: 100 };
+        if (consumedAmount > 50) return { name: 'Prata', nextLevel: 101, progress: (consumedAmount / 100) * 100, discount: 2, target: 100 };
+        return { name: 'Bronze', nextLevel: 51, progress: (consumedAmount / 50) * 100, discount: 0, target: 50 };
+    }
+
+    function calculateActivityCost(activity, scoreMultiplier, gamificationDiscount) {
+        const baseRatePerKm = activity.type === 'Ride' ? 0.08 : 0.15;
+        const distanceKm = activity.distance / 1000;
+        const totalDiscountMultiplier = scoreMultiplier * (1 - (gamificationDiscount / 100));
+        return distanceKm * baseRatePerKm * totalDiscountMultiplier;
+    }
+
+    function estimateMonthlyConsumption(activities, scoreMultiplier) {
+        if (!activities || activities.length === 0) return 50;
+        const last30Days = new Date();
+        last30Days.setDate(last30Days.getDate() - 30);
+        const recentActivities = activities.filter(act => new Date(act.start_date) > last30Days);
+        if (recentActivities.length === 0) return 50;
+        const recentConsumption = recentActivities.reduce((total, act) => total + calculateActivityCost(act, scoreMultiplier, 0), 0);
+        return Math.max(25, recentConsumption);
+    }
+
+    function renderProfile(athlete) {
+        const profileCard = document.getElementById('athlete-profile-card');
+        const welcomeMessage = document.getElementById('athlete-welcome');
+        if (profileCard) profileCard.innerHTML = `<div class="flex items-center gap-4"><img class="h-16 w-16 rounded-full object-cover" src="${athlete.profile}" alt="Foto de ${athlete.firstname}"><div><h3 class="text-xl font-bold text-gray-800">${athlete.firstname} ${athlete.lastname}</h3><p class="text-gray-600">${athlete.city || 'Cidade não informada'}, ${athlete.state || 'Estado não informado'}</p></div></div>`;
+        if (welcomeMessage) welcomeMessage.innerHTML = `<p class="font-semibold">${athlete.firstname} ${athlete.lastname}</p>`;
+    }
+
+    function renderScore(score) {
+        const container = document.getElementById('athlete-score-card');
+        if (!container) return;
+        const scoreMultiplier = getScoreMultiplier(score.total);
+        const discountPercentage = (1 - scoreMultiplier) * 100;
+        container.innerHTML = `<h2 id="score-title" class="text-xl font-bold text-gray-800 mb-2">Seu Score de Atleta</h2><div class="flex items-center gap-4"><div class="relative"><svg class="transform -rotate-90" width="80" height="80"><circle class="score-gauge-bg" cx="40" cy="40" r="35" stroke-width="8" fill="transparent" /><circle id="score-circle" class="score-gauge-fg" cx="40" cy="40" r="35" stroke-width="8" fill="transparent" stroke-dasharray="219.9" stroke-dashoffset="219.9" stroke-linecap="round" /></svg><div class="absolute inset-0 flex items-center justify-center"><span class="text-2xl font-extrabold text-gray-800">${score.total}</span></div></div><div><p class="font-bold text-lg text-green-600">${discountPercentage.toFixed(0)}% OFF</p><p class="text-sm text-gray-600">no custo base.</p></div></div><p class="text-xs text-gray-500 mt-3">Quanto maior seu score, mais barato fica para treinar protegido.</p>`;
+        setTimeout(() => {
+            const el = document.getElementById('score-circle');
+            if (el) {
+                const circumference = 219.9;
+                const offset = circumference - ((score.total / 1000) * circumference);
+                el.style.strokeDashoffset = offset;
+            }
+        }, 100);
+    }
+    
+    function renderGamification(level, consumedThisMonth) {
+        const container = document.getElementById('gamification-card');
+        if (!container) return;
+        let nextLevelText = level.name === 'Ouro' ? 'Você atingiu o nível máximo!' : `Faltam R$ ${(level.target - consumedThisMonth).toFixed(2).replace('.',',')} para o próximo nível.`;
+        container.innerHTML = `<h2 class="text-xl font-bold text-gray-800 mb-4">Nível de Fidelidade</h2><div class="flex items-center gap-4"><div class="w-12 h-12 rounded-full flex items-center justify-center bg-orange-100 text-strava-orange font-bold text-lg">${level.name.charAt(0)}</div><div><p class="font-bold text-gray-800">Nível ${level.name}</p><p class="text-sm text-green-600 font-semibold">+${level.discount}% de desconto extra!</p></div></div><div class="mt-4"><div class="w-full bg-gray-200 rounded-full h-2.5"><div class="bg-green-500 h-2.5 rounded-full" style="width: ${level.progress}%"></div></div><p class="text-xs text-gray-500 mt-2 text-right">${nextLevelText}</p></div>`;
+    }
+
+    function renderWallet(wallet) {
+        const container = document.getElementById('wallet-card');
+        if (!container) return;
+        const consumedPercentage = wallet.monthlySubscription > 0 ? (wallet.consumedThisMonth / wallet.monthlySubscription) * 100 : 0;
+        container.innerHTML = `<h2 id="wallet-title" class="text-2xl font-bold text-gray-800 mb-1">Carteira Digital On-Demand</h2><p class="text-gray-600 mb-6">Sua proteção está ativa. Acompanhe seu saldo e consumo.</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-6"><div class="bg-gray-50 p-4 rounded-lg text-center"><p class="text-sm font-semibold text-gray-600">Saldo Atual</p><p class="text-4xl font-extrabold text-gray-800">R$ ${wallet.balance.toFixed(2).replace('.', ',')}</p></div><div class="bg-gray-50 p-4 rounded-lg"><div class="flex justify-between items-center mb-1"><span class="text-sm font-semibold text-gray-600">Consumo no Mês</span><span class="text-sm font-bold text-gray-800">R$ ${wallet.consumedThisMonth.toFixed(2).replace('.', ',')}</span></div><div class="w-full bg-gray-200 rounded-full h-2.5"><div class="bg-strava-orange h-2.5 rounded-full" style="width: ${consumedPercentage}%"></div></div><p class="text-xs text-gray-500 text-right mt-1">de R$ ${wallet.monthlySubscription.toFixed(2).replace('.', ',')} (assinatura)</p></div></div><div class="mt-6 flex flex-col sm:flex-row gap-3"><button class="btn btn-primary w-full" @click="$dispatch('open-wallet-modal')">Gerenciar Carteira</button><button class="btn btn-secondary w-full">Pedir Restituição de Saldo</button></div>`;
+    }
+
+    function renderActivities(activities, scoreMultiplier, gamificationDiscount) {
+        const el = document.getElementById('recent-activities');
+        if (el) {
+            if (!activities || activities.length === 0) {
+                el.innerHTML = `<li class="text-center text-gray-500 py-4">Nenhuma atividade recente encontrada.</li>`;
+                return;
+            }
+            el.innerHTML = activities.slice(0, 5).map(act => {
+                const cost = calculateActivityCost(act, scoreMultiplier, gamificationDiscount);
+                return `<li class="flex items-center justify-between py-2 border-b border-gray-100 last:border-0"><div class="flex items-center gap-3"><div class="text-strava-orange">${act.type==='Ride'?'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-bike"><circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle><path d="M15 17.5h-5l1.5-4.5h2L15 17.5zM8.5 17.5l2-4.5"></path><path d="M15.5 13H14l-2-3-3 3-1.5-3"></path></svg>':'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-trending-up"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>'}</div><div><p class="font-semibold text-gray-800 text-sm">${act.name}</p><p class="text-xs text-gray-500">${new Date(act.start_date_local).toLocaleDateString('pt-BR')} - ${(act.distance/1000).toFixed(1).replace('.',',')}km</p></div></div><div class="font-semibold text-red-600 text-sm">- R$ ${cost.toFixed(2).replace('.',',')}</div></li>`;
+            }).join('');
+        }
+    }
+    
+    function renderActivePolicies(policies) {
+        const container = document.getElementById('active-policies-list');
+        if(!container) return;
+        if(policies.length === 0){
+             container.innerHTML = `<div class="card text-center"><p class="text-gray-500">Nenhuma proteção ativa no momento.</p></div>`;
+             return;
+        }
+        container.innerHTML = policies.map(policy => {
+            const policyData = JSON.stringify(policy).replace(/"/g, "'");
+            return `
+            <div class="card flex flex-col sm:flex-row justify-between items-start gap-4">
+                <div>
+                    <h3 class="text-xl font-bold text-gray-800">${policy.name}</h3>
+                    <p class="text-sm text-gray-500">Apólice: ${policy.id}</p>
+                    <div class="mt-2 text-sm text-green-600 font-semibold flex items-center gap-2">
+                        <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-xs">ATIVA</span>
+                        <span>- R$ ${policy.premium.toFixed(2).replace('.',',')}/mês</span>
+                    </div>
+                </div>
+                <div class="flex gap-2 mt-4 sm:mt-0 flex-shrink-0 w-full sm:w-auto">
+                    <button class="btn btn-secondary text-sm w-full" @click="$dispatch('open-policy-modal', ${policyData})">Gerenciar</button>
+                </div>
+            </div>
+            `;
+        }).join('');
+    }
+
+    async function showApp(apiData, confirmedSubscription) {
+        walletData.monthlySubscription = confirmedSubscription;
+        walletData.balance = confirmedSubscription;
+        walletData.consumedThisMonth = Math.min(confirmedSubscription * 0.45, 65.75);
+        
+        const score = calculateAthleteScore(apiData.stats);
+        const scoreMultiplier = getScoreMultiplier(score.total);
+        const gamificationLevel = getGamificationLevel(walletData.consumedThisMonth);
+
+        renderProfile(apiData.athlete);
+        renderScore(score);
+        renderWallet(walletData);
+        renderGamification(gamificationLevel, walletData.consumedThisMonth);
+        renderActivities(apiData.activities, scoreMultiplier, gamificationLevel.discount);
+        renderActivePolicies(activePolicies);
+        
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('main-app').classList.remove('hidden');
+    }
+
+    function showNotification(message, isError = false) {
+        const bar = document.getElementById('notification-bar');
+        const msgEl = document.getElementById('notification-message');
+        if (bar && msgEl) {
+            msgEl.textContent = message;
+            bar.style.backgroundColor = isError ? '#ef4444' : '#1f2937';
+            bar.classList.add('show');
+            setTimeout(() => { bar.classList.remove('show'); }, 4000);
+        }
+    }
+
+    // --- LÓGICA DE AUTENTICAÇÃO E API STRAVA ---
+
+    function redirectToStrava() {
+        const redirectUri = `${window.location.origin}${window.location.pathname}`;
+        const scope = 'activity:read_all,profile:read_all';
+        const authUrl = `https://www.strava.com/oauth/authorize?client_id=${STRAVA_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${scope}`;
+        window.location.href = authUrl;
+    }
+    
+    async function fetchStravaData(accessToken) {
+        try {
+            document.getElementById('loading-overlay').classList.remove('hidden');
+            
+            const headers = { 'Authorization': `Bearer ${accessToken}` };
+            
+            const [athleteRes, activitiesRes] = await Promise.all([
+                fetch(`${STRAVA_API_BASE}/athlete`, { headers }),
+                fetch(`${STRAVA_API_BASE}/athlete/activities?per_page=50`, { headers })
+            ]);
+
+            if (!athleteRes.ok || !activitiesRes.ok) throw new Error('Erro ao buscar dados do atleta ou atividades.');
+
+            const athleteData = await athleteRes.json();
+            const activitiesData = await activitiesRes.json();
+
+            const statsRes = await fetch(`${STRAVA_API_BASE}/athletes/${athleteData.id}/stats`, { headers });
+            if (!statsRes.ok) throw new Error('Erro ao buscar estatísticas do atleta.');
+            const statsData = await statsRes.json();
+
+            apiDataStore = {
+                athlete: {
+                    id: athleteData.id,
+                    firstname: athleteData.firstname,
+                    lastname: athleteData.lastname,
+                    profile: athleteData.profile,
+                    city: athleteData.city,
+                    state: athleteData.state,
+                    bikes: (athleteData.bikes || []).map(g => ({
+                        id: g.id, name: g.name, brand_name: '', model_name: g.name, 
+                        premium: 12.50, coverage_amount: 20000 
+                    })),
+                    shoes: (athleteData.shoes || []).map(g => ({
+                        id: g.id, name: g.name, brand_name: '', model_name: g.name, 
+                        premium: 4.90, coverage_amount: 1500
+                    }))
+                },
+                stats: statsData,
+                activities: activitiesData
+            };
+            
+            window.dispatchEvent(new CustomEvent('start-activation', { detail: apiDataStore }));
+
+        } catch (error) {
+            console.error("Erro ao buscar dados do Strava:", error);
+            showNotification('Não foi possível carregar seus dados do Strava. Tente novamente.', true);
+        } finally {
+            document.getElementById('loading-overlay').classList.add('hidden');
+        }
+    }
+    
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('appState', () => ({
+            wallet: walletData,
+            activationFlow: {
+                active: false, step: 1, athleteName: '', athleteProfile: '', statsSummary: '',
+                costs: { bikePerKm: 0, runPerKm: 0, estimatedMonthly: 0 },
+                gear: [], selectedGearIds: [], equipmentPremium: 0,
+                totalSubscription: 0, termsAccepted: false,
+            },
+            walletModal: { open: false, oneTimeAmount: null },
+            claimModal: { 
+                open: false, step: 1, activities: [], selectedActivityId: null, 
+                formData: { date: '' }, protocol: '' 
+            },
+            policyManagementModal: {
+                open: false, policy: { name: '', id: '', coverages: [] }, confirmCancel: false
+            },
+            init() {
+                this.$watch('activationFlow.selectedGearIds', () => {
+                    this.activationFlow.equipmentPremium = this.activationFlow.gear
+                        .filter(item => this.activationFlow.selectedGearIds.includes(item.id))
+                        .reduce((total, item) => total + item.premium, 0);
+                    this.activationFlow.totalSubscription = this.activationFlow.costs.estimatedMonthly + this.activationFlow.equipmentPremium;
+                });
+                window.addEventListener('start-activation', (event) => {
+                    const apiData = event.detail;
+                    const score = calculateAthleteScore(apiData.stats);
+                    const scoreMultiplier = getScoreMultiplier(score.total);
+                    this.activationFlow.athleteName = apiData.athlete.firstname;
+                    this.activationFlow.athleteProfile = apiData.athlete.profile;
+                    this.activationFlow.statsSummary = `Analisamos seus treinos recentes e calculamos um preço justo para você.`;
+                    this.activationFlow.costs.bikePerKm = 0.08 * scoreMultiplier;
+                    this.activationFlow.costs.runPerKm = 0.15 * scoreMultiplier;
+                    this.activationFlow.costs.estimatedMonthly = estimateMonthlyConsumption(apiData.activities, scoreMultiplier);
+                    this.activationFlow.gear = [...apiData.athlete.bikes, ...apiData.athlete.shoes];
+                    this.activationFlow.totalSubscription = this.activationFlow.costs.estimatedMonthly;
+                    this.activationFlow.step = 1;
+                    this.activationFlow.active = true;
+                    document.getElementById('login-screen').style.display = 'none';
+                });
+            },
+            openWalletModal() {
+                this.walletModal.oneTimeAmount = null;
+                this.$nextTick(() => { 
+                    const subInput = document.getElementById('subscriptionAmount');
+                    if(subInput) subInput.value = this.wallet.monthlySubscription.toFixed(2);
+                });
+                this.walletModal.open = true;
+            },
+            updateSubscription() {
+                const subInput = document.getElementById('subscriptionAmount');
+                const oneTimeInput = this.walletModal.oneTimeAmount;
+
+                if (subInput && parseFloat(subInput.value) >= 0) {
+                     this.wallet.monthlySubscription = parseFloat(subInput.value);
+                     showNotification(`Assinatura mensal atualizada para R$ ${this.wallet.monthlySubscription.toFixed(2)}.`);
+                }
+                if (oneTimeInput && parseFloat(oneTimeInput) > 0) {
+                    this.wallet.balance += parseFloat(oneTimeInput);
+                    showNotification(`Crédito de R$ ${parseFloat(oneTimeInput).toFixed(2)} adicionado com sucesso!`);
+                }
+                
+                this.walletModal.open = false;
+                renderWallet(this.wallet);
+            },
+            async completeActivation() {
+                if(this.activationFlow.termsAccepted) {
+                    this.activationFlow.step = 5;
+                }
+            },
+            goToDashboard() {
+                this.activationFlow.active = false;
+                showApp(apiDataStore, this.activationFlow.totalSubscription);
+                setTimeout(() => { this.activationFlow.step = 1; this.activationFlow.selectedGearIds = []; this.activationFlow.termsAccepted = false; }, 500);
+            },
+            openClaimModal() {
+                this.claimModal.step = 1;
+                this.claimModal.activities = apiDataStore.activities;
+                this.claimModal.selectedActivityId = null;
+                this.claimModal.open = true;
+            },
+            claimNextStep() {
+                if (this.claimModal.step === 1 && this.claimModal.selectedActivityId) {
+                    const activity = this.claimModal.activities.find(a => a.id === this.claimModal.selectedActivityId);
+                    this.claimModal.formData.date = new Date(activity.start_date_local).toLocaleString('pt-BR');
+                    this.claimModal.step = 2;
+                }
+            },
+            submitClaim() {
+                this.claimModal.protocol = `STRV-${Date.now()}`;
+                this.claimModal.step = 3;
+            },
+            openPolicyManagementModal(policy) {
+                this.policyManagementModal.policy = policy;
+                this.policyManagementModal.confirmCancel = false;
+                this.policyManagementModal.open = true;
+            },
+            closePolicyManagementModal() {
+                 this.policyManagementModal.open = false;
+            },
+            cancelSubscription() {
+                this.closePolicyManagementModal();
+                showNotification('Sua assinatura foi cancelada. A proteção continua até o fim do ciclo.');
+            },
+        }));
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        const connectBtns = document.querySelectorAll('.connect-strava-btn');
+        const dynamicYearSpans = document.querySelectorAll('.dynamic-year');
+        
+        if (params.has('code') && params.has('scope')) {
+            history.replaceState(null, '', window.location.pathname);
+            // NOTA: Para este MVP, usamos o token estático, pois o fluxo completo
+            // requer um backend para trocar o código pelo token de forma segura.
+            fetchStravaData(STRAVA_ACCESS_TOKEN);
+
+        } else {
+            connectBtns.forEach(btn => btn.addEventListener('click', redirectToStrava));
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('fade-in-section');
+                    entry.target.style.opacity = 1;
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('section').forEach(section => {
+            section.style.opacity = 0;
+            observer.observe(section);
+        });
+
+        dynamicYearSpans.forEach(span => { span.textContent = new Date().getFullYear(); });
+    });
+})();
+</script>
+</body>
+</html>
+
